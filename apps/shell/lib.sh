@@ -1460,7 +1460,7 @@ mkcd() {
 
 # Pack one directory beside itself, keeping the directory name in the archive.
 pack() (
-    local format=tar.gz output= password=0 tool sevenzip dir archive temporary=
+    local format=tar.gz output= password=0 tool sevenzip dir archive temporary= secret= again=
     while [ $# -gt 0 ]; do
         case $1 in
             -h|--help)
@@ -1555,12 +1555,25 @@ HELP
             if [ -n "$sevenzip" ]; then
                 temporary=$(mktemp -d) || return 1
                 trap 'rm -rf -- "$temporary"' EXIT
-                set -- a "-t$format"
+                set -- a "-t$format" -bso0 -bsp0
                 if [ "$password" = 1 ]; then
-                    # A bare -p makes 7-Zip prompt, keeping the password out of argv.
+                    # 7-Zip echoes a typed password and never confirms it, so ask here.
+                    # A bare -p then reads it from stdin, keeping it out of argv.
                     case $format in zip) set -- "$@" -p -mem=AES256 ;; 7z) set -- "$@" -p -mhe=on ;; esac
+                    # An interrupted read -s leaves the terminal silent.
+                    trap 'command stty echo 2>/dev/null; exit 130' INT TERM
+                    printf 'Enter password: ' >&2
+                    IFS= read -rs secret
+                    printf '\n' >&2
+                    [ -n "$secret" ] || { error 'pack: empty password'; return 1; }
+                    if [ -t 0 ]; then
+                        printf 'Verify password: ' >&2
+                        IFS= read -rs again
+                        printf '\n' >&2
+                        [ "$secret" = "$again" ] || { error 'pack: passwords do not match'; return 1; }
+                    fi
                 fi
-                "$sevenzip" "$@" -- "$temporary/archive.$format" "./$dir" &&
+                printf '%s\n' "$secret" | "$sevenzip" "$@" -- "$temporary/archive.$format" "./$dir" &&
                     command cat "$temporary/archive.$format" > "$archive"
             elif [ "$password" = 1 ]; then
                 # zip -e prompts itself; it cannot prompt while writing to stdout.
