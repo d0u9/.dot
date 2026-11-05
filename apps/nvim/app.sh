@@ -24,21 +24,37 @@ item_install() {
 }
 item_uninstall() { rm -f -- "$TS_MARK"; }
 
+# Run headless nvim silently, showing its output only when it fails.
+nvim_step() {
+    local log status=0
+    log=$(mktemp) || return 1
+    nvim --headless "$@" > "$log" 2>&1 || status=$?
+    [ "$status" -eq 0 ] || cat -- "$log" >&2
+    rm -f -- "$log"
+    return "$status"
+}
+
 post() {
     info "Installing plugins -- lazy.nvim"
     # init.lua clones lazy.nvim itself on first start, so a headless run is
-    # enough to bootstrap it and every plugin in the spec.
-    nvim --headless "+Lazy! sync" +qa
+    # enough to bootstrap it and every plugin in the spec. nvim exits 0 when a
+    # plugin fails, so ask lazy.nvim afterwards.
+    nvim_step "+Lazy! sync" \
+        -c 'lua local failed = vim.tbl_filter(require("lazy.core.plugin").has_errors, require("lazy").plugins())
+            if #failed > 0 then vim.cmd("cquit 1") end' \
+        +qa
 
     info "Installing LSP servers -- Mason"
     # mason-lspconfig's `ensure_installed` is skipped in headless mode, so the
     # bootstrap installs the same list explicitly. The server names live in
     # plugins/configs/lsp-servers.lua; mason knows them under different package
-    # names, so translate. MasonInstall blocks when headless.
-    nvim --headless \
+    # names, so translate. MasonInstall blocks when headless. --quiet stops it
+    # relaying installer stderr as Vim errors: bsdtar lists files there, which
+    # fails the command with "Vim:x bin/". Real failures are still reported.
+    nvim_step \
         -c 'lua local m = require("mason-lspconfig.mappings").get_mason_map().lspconfig_to_package
             local pkgs = vim.tbl_map(function(s) return m[s] end, require("plugins.configs.lsp-servers"))
-            vim.cmd("MasonInstall " .. table.concat(pkgs, " "))' \
+            vim.cmd("MasonInstall --quiet " .. table.concat(pkgs, " "))' \
         +qa \
         || warn 'some LSP servers failed to install; see doc/install.md for their toolchain requirements'
 
@@ -47,7 +63,7 @@ post() {
     # The config installs these asynchronously on every start; wait for the
     # first run here so a fresh host finishes bootstrapping before returning.
     # nvim exits 0 when a parser fails, so check what is installed afterwards.
-    nvim --headless \
+    nvim_step \
         -c 'lua local ts, langs = require("nvim-treesitter"), require("plugins.configs.treesitter-languages")
             ts.install(langs):wait(600000)
             local have = {}
