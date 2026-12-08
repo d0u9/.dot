@@ -182,8 +182,24 @@ Only our fragment is included; other files in `config.d` are not enabled by
 this entry. Most SSH options use the first obtained value. Put host-specific
 exceptions before this Include if they should win. The defaults probe an idle
 connection after 60 seconds, disconnect after three unanswered probes, set a 15-second
-connection timeout, and send `COLORTERM` when present. The server must accept
-`COLORTERM` for it to reach remote applications; this alone does not guarantee
+connection timeout, turn off connection multiplexing (`ControlMaster no`), and
+send `COLORTERM` when present.
+
+The server must accept `COLORTERM` for it to reach remote applications. Many
+sshd defaults accept no variables or only `LANG LC_*`, so a remote shell sees a
+generic `TERM` and no truecolor hint. Check on the server with
+`sudo sshd -T | grep -i acceptenv`. If `COLORTERM` is missing and
+`sshd_config` includes `/etc/ssh/sshd_config.d/*.conf`, add a drop-in and
+reload sshd; existing sessions stay connected:
+
+```sh
+echo 'AcceptEnv COLORTERM' | sudo tee /etc/ssh/sshd_config.d/10-colorterm.conf
+sudo sshd -t
+sudo systemctl reload sshd || sudo systemctl reload ssh
+```
+
+Verify from a new connection with `echo "$COLORTERM"`. Delete the drop-in and
+reload to undo it. Forwarding the variable does not by itself guarantee
 truecolor support.
 
 Delete `~/.ssh/config.d/00-dot.conf`, or run `./install.sh -r ssh`, to disable the layer.
