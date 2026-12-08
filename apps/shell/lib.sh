@@ -1942,10 +1942,23 @@ _dot_managed_aliases() {
 # Detection is by name only; querying the terminal would cost a round trip at
 # every startup. An existing COLORTERM is kept, and unknown terminals are left
 # alone rather than guessed.
+#
+# Across SSH the value can travel as LC_COLORTERM: sshd drops COLORTERM unless
+# the server adds AcceptEnv for it, while Debian, Ubuntu and macOS accept LC_*
+# by default. The local shell exports it here for the SSH client to send, and
+# the remote shell reads it back when its own detection found nothing. Locale
+# code ignores the name.
 if [ -z "${COLORTERM:-}" ]; then
     case ${TERM:-}:${TERM_PROGRAM:-} in
         *-direct:*|alacritty*|xterm-kitty:*|xterm-ghostty:*|wezterm:*|foot*|\
         *:iTerm.app|*:WezTerm|*:ghostty|*:vscode)
             export COLORTERM=truecolor ;;
+        *)
+            if [ -n "${LC_COLORTERM:-}" ]; then
+                export COLORTERM="$LC_COLORTERM"
+            fi ;;
     esac
+fi
+if [ -n "${COLORTERM:-}" ]; then
+    export LC_COLORTERM="$COLORTERM"
 fi

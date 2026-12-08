@@ -182,9 +182,13 @@ Only our fragment is included; other files in `config.d` are not enabled by
 this entry. Most SSH options use the first obtained value. Put host-specific
 exceptions before this Include if they should win. The defaults probe an idle
 connection after 60 seconds, disconnect after three unanswered probes, set a 15-second
-connection timeout, and send `COLORTERM` when present. The server must accept
-`COLORTERM` for it to reach remote applications; this alone does not guarantee
-truecolor support.
+connection timeout, and send `COLORTERM` and `LC_COLORTERM` when present.
+sshd drops `COLORTERM` unless the server adds `AcceptEnv COLORTERM`, but
+Debian, Ubuntu and macOS accept `LC_*` by default. `apps/shell/lib.sh` exports
+`LC_COLORTERM` from the local `COLORTERM`, and a remote shell with this
+configuration sets `COLORTERM` from it when its own detection finds nothing.
+RHEL and Fedora list individual `LC_` names instead and drop `LC_COLORTERM`;
+there, and on any server accepting neither, add the `AcceptEnv` on the server.
 
 Delete `~/.ssh/config.d/00-dot.conf`, or run `./install.sh -r ssh`, to disable the layer.
 The Include can stay: a missing file is ignored, and previous configuration

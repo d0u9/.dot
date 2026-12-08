@@ -5,6 +5,9 @@ Host *
     ServerAliveCountMax 3
     ConnectTimeout 15
     SendEnv COLORTERM
+    # Debian, Ubuntu and macOS sshd accept LC_* by default; COLORTERM is
+    # restored from it on the remote side.
+    SendEnv LC_COLORTERM
     # No connection multiplexing: each ssh opens its own connection.
     ControlMaster no
     ControlPath none
