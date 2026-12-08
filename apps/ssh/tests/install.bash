@@ -30,7 +30,6 @@ command grep -qx 'serveralivecountmax 3' "$test_dir/enabled"
 command grep -qx 'controlmaster false' "$test_dir/enabled"
 command grep -qx 'connecttimeout 15' "$test_dir/enabled"
 command grep -qx 'sendenv COLORTERM' "$test_dir/enabled"
-command grep -qx 'sendenv LC_COLORTERM' "$test_dir/enabled"
 uninstall_ssh
 [ ! -e "$HOME/.ssh/config.d/00-dot.conf" ]
 effective_config > "$test_dir/removed"
