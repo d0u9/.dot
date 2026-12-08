@@ -5,3 +5,6 @@ Host *
     ServerAliveCountMax 3
     ConnectTimeout 15
     SendEnv COLORTERM
+    # No connection multiplexing: each ssh opens its own connection.
+    ControlMaster no
+    ControlPath none
