@@ -14,7 +14,13 @@ the required, strongly recommended and optional tools on macOS and Linux.
 curl -fsSL https://raw.githubusercontent.com/d0u9/.dot/master/bootstrap.sh | bash
 ```
 
-`bootstrap.sh` checks for git, curl, tar, xz and unzip, clones the repository into
+On macOS, install [Homebrew](https://brew.sh/) and put `brew` on PATH first.
+If curl is missing, transfer `bootstrap.sh` to the host and run `bash bootstrap.sh`.
+Before cloning or updating, bootstrap lists missing prerequisites and shows
+the package commands. Enter `y` to install and recheck. Enter or no terminal
+stops the run when packages are missing. Install them manually and rerun.
+
+Once ready, bootstrap clones the repository into
 `~/.dot` (or `$DOT_DIR`), or updates it, then opens a checklist of the apps
 and their optional parts; ticking mise shows node, python and go below it.
 Afterwards `./install.sh` manages the apps:

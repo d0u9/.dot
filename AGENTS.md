@@ -183,9 +183,13 @@ repository-managed category, and cover macOS/Linux differences when relevant.
 
 The Zsh app installs fzf and zoxide through dgspkg. A release that fails is
 reported and the configuration is still linked. `pkg_install` in
-`apps/shell/install.sh` is the one system package manager path (Homebrew,
-apt, dnf, pacman, apk, through `sudo` when not root); the Bash app uses it
-for bash-completion and only warns when it fails.
+`apps/shell/install.sh` is the app entry point for system packages. It sources
+the shared manager selection, installation and privilege helpers from
+`bootstrap.sh` so they also work before clone
+(Homebrew without sudo, apt, dnf, microdnf, pacman or apk with root privileges).
+The standalone prerequisite list lives there for the same reason.
+`apps/shell/test-packages.sh` checks package selection and command dispatch.
+The Bash app uses `pkg_install` for bash-completion and only warns when it fails.
 
 mise is used through its shims, not `mise activate`: both shells prepend
 `${MISE_DATA_DIR:-${XDG_DATA_HOME:-~/.local/share}/mise}/shims` to `PATH`

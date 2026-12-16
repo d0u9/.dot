@@ -69,29 +69,14 @@ link_config() {
     info "linked -> $src" "$tgt"
 }
 
-# Run a system package manager as root when it requires that. Homebrew is
-# deliberately handled outside this helper and must never run through sudo.
-run_privileged() {
-    if [ "$EUID" -eq 0 ]; then
-        "$@"
-    elif command_exist sudo; then
-        sudo "$@"
-    else
-        error "sudo is required to run $1"
-        return 1
-    fi
-}
+source "$DOT_DIR/bootstrap.sh"
 
 # Install PACKAGE with the first supported package manager, unless COMMAND
 # (default PACKAGE) already exists: updates then need no sudo prompt.
 pkg_install() {
     command_exist "${2:-$1}" && { info "already installed" "$1"; return 0; }
     info "Installing $1"
-    if command_exist brew; then brew install "$1"
-    elif command_exist apt-get; then run_privileged apt-get install -y "$1"
-    elif command_exist dnf; then run_privileged dnf install -y "$1"
-    elif command_exist pacman; then run_privileged pacman -S --needed --noconfirm "$1"
-    elif command_exist apk; then run_privileged apk add "$1"
-    else error "no supported package manager for $1"; return 1
-    fi
+    local manager
+    manager=$(package_manager) || { error "no supported package manager for $1"; return 1; }
+    package_install "$manager" "$1"
 }
