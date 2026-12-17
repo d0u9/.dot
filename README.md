@@ -14,6 +14,9 @@ the required, strongly recommended and optional tools on macOS and Linux.
 curl -fsSL https://raw.githubusercontent.com/d0u9/.dot/master/bootstrap.sh | bash
 ```
 
+Use `bash bootstrap.sh -h` or `--help` to list profiles and commands offline,
+before any checks or installation. For a piped download use `bash -s -- -h`.
+
 On macOS, install [Homebrew](https://brew.sh/) and put `brew` on PATH first.
 If curl is missing, transfer `bootstrap.sh` to the host and run `bash bootstrap.sh`.
 Before cloning or updating, bootstrap lists missing prerequisites and shows

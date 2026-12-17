@@ -28,4 +28,12 @@ if profile_menu ../linux-minimal 2>/dev/null; then exit 1; fi
 if profile_menu linux-unknown 2>/dev/null; then exit 1; fi
 OSTYPE=darwin
 if profile_menu linux-server 2>/dev/null; then exit 1; fi
+
+# No external tools, package installation or checkout needed for either flag.
+for flag in -h --help; do
+    help=$(PATH=/nonexistent /bin/bash "$DOT_DIR/bootstrap.sh" "$flag")
+    [[ $help == "$(PATH=/nonexistent /bin/bash -s -- "$flag" < "$DOT_DIR/bootstrap.sh")" ]]
+    [[ $help == *linux-minimal* && $help == *linux-server* && $help == *mise:* ]]
+    [[ $help == *--profile* && $help == *' -m '* && $help == *' -l '* ]]
+done
 echo 'Profile checks passed'

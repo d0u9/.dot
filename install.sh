@@ -9,23 +9,7 @@ DOT_LOG_LEVEL=info
 source "$DOT_DIR/apps/shell/apps.sh"
 source "$DOT_DIR/apps/shell/menu.sh"
 
-usage() {
-    cat <<'HELP'
-Usage: install.sh                     choose apps and items from a checklist
-       install.sh --profile NAME      preselect apps for this platform
-       install.sh APP[:ITEM,...]...   install or update apps
-       install.sh -a                  install every app
-       install.sh -u                  update every installed app
-       install.sh -r APP...           uninstall apps
-       install.sh -p APP...           delete the data apps generated
-       install.sh -l                  list apps (* = installed)
-
-An app's ITEMS are its optional parts; a bare APP that has them opens its
-checklist on a terminal, and elsewhere keeps the last choice, or the app's
-defaults on a first install. `APP:` chooses none. Unticking an
-app in the checklist does not uninstall it; use -r.
-HELP
-}
+usage() { install_usage "./install.sh"; }
 
 # Persist the exact menu choices. Replaying a completed app is safe if
 # interrupted between recording the result and shortening the plan.

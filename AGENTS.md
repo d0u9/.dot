@@ -120,7 +120,7 @@ are tested in `apps/shell/test-resume.sh`. Usage:
 `-r APP` uninstall, `-p APP` delete its `data` (uninstall never does),
 `-l` list. Each app runs in a subshell with errexit;
 a failure is reported and the run continues. Without a terminal, configuration replacement is declined.
-Linux profiles in `apps/shell/profiles/` preselect apps in the full checklist.
+The `install_profiles` registry in `bootstrap.sh` supplies offline help and checklist defaults.
 `apps/shell/test-profiles.sh` checks profile selection and recorded apps.
 Add an app by adding `apps/NAME/app.sh`, not by extending the engine.
 

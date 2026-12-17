@@ -9,6 +9,39 @@
 #   DOT_REPO=URL bash bootstrap.sh            clone from another remote
 #   bash bootstrap.sh zsh nvim                install without the checklist
 
+# Keep the profile registry available before clone, including for offline help.
+# Each row is a profile name followed by its installer specs.
+install_profiles() {
+    local minimal='bash cli'
+    printf '%s\n' "linux-minimal $minimal" "linux-server $minimal age eza jq mise: zellij"
+}
+
+install_usage() {
+    local name apps
+    printf 'Usage: %s [OPTIONS] [APP[:ITEM,...] ...]\n\nProfiles (Linux only):\n' "$1"
+    while read -r name apps; do
+        printf '  %-20s %s\n' "$name" "$apps"
+    done <<< "$(install_profiles)"
+    printf '%s\n' '
+Options:
+  -h, --help           Show this help
+  --profile NAME       Preselect apps in the checklist
+  -m                   Open the default checklist
+  -a                   Install all apps
+  -l                   List available apps (* = installed)
+  -u                   Update installed apps
+  -r APP...            Uninstall apps
+  -p APP...            Delete generated app data
+
+Without arguments, review a pending installation or choose apps.
+APP: selects no optional items. A bare app with items opens a checklist
+on a terminal, otherwise it uses saved choices or first-install defaults.
+Unticking an app does not uninstall it. Use -r to uninstall.
+
+Examples:'
+    printf '  %s --profile linux-server\n  %s bash cli\n  %s -u\n' "$1" "$1" "$1"
+}
+
 # Shared with the installer. This file must also work before the checkout exists.
 package_manager() {
     local manager
@@ -202,6 +235,9 @@ checkout_update() {
 
 bootstrap_main() {
     local manager
+    case ${1:-} in
+        -h|--help) install_usage "bash bootstrap.sh"; return ;;
+    esac
     manager=$(bootstrap_manager)
     bootstrap_check "$manager" || { error "Prerequisites incomplete. Check the package manager before retrying."; return 1; }
     DOT_DIR=${DOT_DIR:-$HOME/.dot}

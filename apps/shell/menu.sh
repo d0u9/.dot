@@ -1,15 +1,14 @@
 #!/bin/bash
 
-# Only offer files for the current platform. Never source a user-supplied path.
+# Filter the standalone registry for the current platform.
 profile_menu() {
-    local REPLY
-    local platform=${OSTYPE%%-*} file choice name PS3='Choose a profile (q to quit): '
-    local -a choices=() profile_apps=()
-    for file in "$DOT_DIR/apps/shell/profiles/$platform"-*.sh; do
-        [ -f "$file" ] || continue
-        name=${file##*/}
-        choices+=("${name%.sh}")
-    done
+    local REPLY choice name apps index PS3='Choose a profile (q to quit): '
+    local -a choices=() specs=() profile_apps=()
+    while read -r name apps; do
+        [[ $name == "${OSTYPE%%-*}"-* ]] || continue
+        choices+=("$name")
+        specs+=("$apps")
+    done <<< "$(install_profiles)"
     if [ "$#" -eq 0 ]; then
         if [ -s "$APP_STATE" ] || [ "${#choices[@]}" -eq 0 ]; then
             app_menu
@@ -24,9 +23,9 @@ profile_menu() {
         done </dev/tty
         [ "$#" -gt 0 ] || return 1
     fi
-    for name in ${choices[@]+"${choices[@]}"}; do
-        [[ $name == "$1" ]] || continue
-        source "$DOT_DIR/apps/shell/profiles/$name.sh" || return 1
+    for ((index=0; index<${#choices[@]}; index++)); do
+        [[ ${choices[index]} == "$1" ]] || continue
+        read -r -a profile_apps <<< "${specs[index]}"
         app_menu --profile "${profile_apps[@]}"
         return
     done
