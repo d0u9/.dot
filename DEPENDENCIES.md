@@ -26,7 +26,7 @@ These are required by the repository itself or by its installers:
 | Git | Clones Zsh and Neovim plugin repositories, supplies the Bash prompt's repository status, and runs the shared Git shortcuts. `gpl`/`gpr` require Git 2.27+ (merge autostash control); `gsw`/`gswc` require Git 2.23+ (`git switch`). Upgrade older Linux distribution packages to use these shortcuts. macOS Command Line Tools supplies Git. |
 | curl | Downloads Alacritty themes, resources used by editor tooling, and the official releases installed by `dgspkg`, which also needs `shasum` (macOS) or `sha256sum` (Linux) to verify them and `unzip` for zip archives. |
 | gzip, xz, unzip | Extract release archives. Debian and Ubuntu package xz as `xz-utils`. |
-| grep, sed, find and standard file utilities | Installer and release operations. macOS supplies BSD tools. Linux uses findutils and coreutils, including sha256sum unless shasum is available. |
+| grep, sed, find, stat and standard file utilities | Installer and release operations, including staging directory permission checks. macOS supplies BSD tools. Linux uses findutils and coreutils, including sha256sum unless shasum is available. |
 | tar | Extracts downloaded tools and archives; `pack` in both shells creates tar archives and uses gzip by default (supplied by macOS and standard Linux installations). |
 
 Install the application whose configuration you plan to use. Bash, Zsh, Neovim,
@@ -124,7 +124,7 @@ prebuilt binary and the configuration itself is Lua.
 
 | Tool | Level | Notes |
 | --- | --- | --- |
-| OpenSSH client 7.3+ (`ssh`) | Required for the optional SSH profile | Uses `Include` to load removable client defaults. macOS supplies the client; on Linux install the distribution's OpenSSH client package (for example `openssh-client` on Debian/Ubuntu or `openssh-clients` on Fedora). `./install.sh ssh` installs configuration only, not the client or an SSH server. |
+| OpenSSH client 7.3+ (`ssh`) | Required for the optional SSH profile | Uses `Include` to load removable client defaults. macOS supplies the client; on Linux install the distribution's OpenSSH client package (for example `openssh-client` on Debian/Ubuntu or `openssh-clients` on Fedora). `./install.sh sshc` installs configuration only, not the client or an SSH server. |
 
 ### Terminal and multiplexers
 

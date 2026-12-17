@@ -23,6 +23,36 @@ stops the run when packages are missing. Install them manually and rerun.
 Once ready, bootstrap clones the repository into
 `~/.dot` (or `$DOT_DIR`), or updates it, then opens a checklist of the apps
 and their optional parts; ticking mise shows node, python and go below it.
+On a fresh Linux host, choose a profile or the default checklist. Both
+profiles open the full checklist for review. Press q to cancel.
+
+- `linux-minimal` selects Bash and the CLI bundle.
+- `linux-server` adds age, eza, jq, mise and Zellij to linux-minimal.
+  On first install, `mise:` leaves all language runtimes unchecked.
+
+Use `bash bootstrap.sh --profile linux-server` or
+`./install.sh --profile linux-minimal` to skip the profile prompt.
+Recorded apps and their item choices stay selected. Only the resulting
+installation is recorded. Use `./install.sh -m` for the original checklist.
+
+Replacing an existing configuration file, directory or symlink requires
+confirmation (`[y/N]`). Agreeing moves the original to `.bk` first. Declining,
+having no terminal or finding an existing backup leaves the configuration
+untouched and stops that app. Identical links are left in place.
+
+If setup stops, rerun bootstrap or `./install.sh` without arguments to
+review and resume the pending apps. A new selection requires confirmation
+before replacing a different pending plan. Successful apps are removed
+from the plan individually. A retry may repeat an interrupted app.
+Uninstall asks before restoring an existing backup.
+
+The installer keeps `pending` and `install.lock` beside the installed app
+list in `${XDG_STATE_HOME:-$HOME/.local/state}/dot/`. After a crash,
+verify no installer is running before accepting stale lock removal.
+Git clones are staged in `.dot-tmp/bootstrap/` under each destination's
+parent. Existing checkouts must match the requested origin. A hard kill
+can leave a staging directory, which a retry ignores.
+
 Afterwards `./install.sh` manages the apps:
 
 ```
@@ -172,7 +202,11 @@ If you have any private files(files containe sensitive contents), you may gather
 
 # SSH
 
-`./install.sh ssh` links the public client defaults to `~/.ssh/config.d/00-dot.conf`.
+The client app is now named `sshc`. The configuration source and symlink
+target are unchanged. Existing `ssh` entries in the installation state
+need renaming to `sshc` before using `./install.sh -u`.
+
+`./install.sh sshc` links the public client defaults to `~/.ssh/config.d/00-dot.conf`.
 This optional app starts unchecked and uses the host's existing OpenSSH client;
 it does not install SSH or change `/etc/ssh/`.
 
@@ -208,7 +242,7 @@ Verify from a new connection with `echo "$COLORTERM"`. Delete the drop-in and
 reload to undo it. Forwarding the variable does not by itself guarantee
 truecolor support.
 
-Delete `~/.ssh/config.d/00-dot.conf`, or run `./install.sh -r ssh`, to disable the layer.
+Delete `~/.ssh/config.d/00-dot.conf`, or run `./install.sh -r sshc`, to disable the layer.
 The Include can stay: a missing file is ignored, and previous configuration
 values apply again to new connections. Existing connections are unaffected.
 Keys, `known_hosts`, private host definitions and the existing main config are

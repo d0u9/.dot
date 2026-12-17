@@ -34,6 +34,10 @@ HELP
 }
 
 case ${1:-} in
+    upgrade|up|install|i|uninstall|rm) install_lock ;;
+esac
+
+case ${1:-} in
     upgrade|up) if [ $# -ge 2 ]; then release_install "$2" "${3:-}"; else release_upgrade_all; fi ;;
     install|i) [ $# -ge 2 ] || { usage >&2; exit 2; }; release_install "$2" "${3:-}" ;;
     uninstall|rm) [ $# -eq 2 ] || { usage >&2; exit 2; }; release_uninstall "$2" ;;

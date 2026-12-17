@@ -14,7 +14,11 @@ package_manager() {
     local manager
     local -a linux_managers=(apt-get dnf microdnf pacman apk)
     case ${1:-all} in
-        all) set -- brew "${linux_managers[@]}" ;;
+        all)
+            case $OSTYPE in
+                linux*) set -- "${linux_managers[@]}" brew ;;
+                *) set -- brew "${linux_managers[@]}" ;;
+            esac ;;
         linux) set -- "${linux_managers[@]}" ;;
     esac
     for manager in "$@"; do
@@ -71,7 +75,7 @@ prerequisites() {
     esac
     require_tools gawk awk
     require_tools findutils find
-    require_tools coreutils basename cat chmod cp cut dirname ln mkdir mktemp mv readlink rm sort tr uname
+    require_tools coreutils basename cat chmod cp cut dirname ln mkdir mktemp mv readlink rm sort stat tr uname
     if ! command_exist shasum; then require_tools coreutils sha256sum; fi
     if [[ $OSTYPE == linux* && ! -s /etc/ssl/certs/ca-certificates.crt &&
           ! -s /etc/pki/tls/certs/ca-bundle.crt && ! -s /etc/ssl/cert.pem ]]; then
@@ -90,9 +94,9 @@ require_tools() {
     done
 }
 
-bootstrap_confirm() {
+confirm_default_no() {
     local answer
-    printf "Install missing packages? [y/N] " >&2
+    printf '%s [y/N] ' "$1" >&2
     { read -r answer </dev/tty; } 2>/dev/null || return 1
     [[ $answer == [yY] || $answer == [yY][eE][sS] ]]
 }
@@ -114,7 +118,7 @@ bootstrap_check() {
         error "Install the listed packages as root, then rerun bootstrap."
         return 1
     fi
-    if ! bootstrap_confirm; then
+    if ! confirm_default_no "Install missing packages?"; then
         error "Install the listed packages manually, then rerun bootstrap."
         return 1
     fi
@@ -129,18 +133,82 @@ bootstrap_install() {
     package_install "$@"
 }
 
+# The standalone bootstrap hands the lock to install.sh via exec (same PID).
+install_lock() {
+    local owner=
+    install_lock_path=${XDG_STATE_HOME:-$HOME/.local/state}/dot/install.lock
+    (umask 077; mkdir -p -- "${install_lock_path%/*}") || return 1
+    if [[ -e $install_lock_path || -L $install_lock_path ]]; then
+        [[ -f $install_lock_path && ! -L $install_lock_path ]] || return 1
+        IFS= read -r owner < "$install_lock_path" || :
+        if [[ $owner == "$$" && ${DOT_INSTALL_OWNER:-} == "$$" ]]; then
+            unset DOT_INSTALL_OWNER
+        elif [[ $owner =~ ^[1-9][0-9]*$ ]] && kill -0 "$owner" 2>/dev/null; then
+            error "Installation already running (PID $owner)"
+            return 1
+        else
+            confirm_default_no "Remove stale installation lock $install_lock_path?" || return 1
+            rm -- "$install_lock_path" || return 1
+            owner=
+        fi
+    fi
+    if [[ -z $owner ]]; then
+        (umask 077; set -C; echo "$$" > "$install_lock_path") || return 1
+    fi
+    trap 'if [[ $(<"$install_lock_path") == "$$" ]]; then rm -- "$install_lock_path"; fi' EXIT
+}
+
+checkout_verify() {
+    [[ ! -L $2 && -d $2/.git && $(git -C "$2" config --get remote.origin.url) == "$1" ]] ||
+        { error "Unexpected or incomplete checkout at $2. Left untouched."; return 1; }
+}
+
+private_directory() {
+    local mode
+    if [[ ! -e $1 && ! -L $1 ]]; then mkdir -m 700 -- "$1" || return 1; fi
+    [[ -d $1 && -O $1 && ! -L $1 ]] || return 1
+    case $OSTYPE in
+        darwin*) mode=$(stat -f %Lp "$1") ;;
+        *) mode=$(stat -c %a -- "$1") ;;
+    esac
+    [[ $mode == 700 ]]
+}
+
+# Stage on the destination filesystem. Never clean another run's files.
+checkout_clone() (
+    local url=$1 dest=$2 parent stage tmp
+    parent=$(dirname -- "$dest") || return 1
+    mkdir -p -- "$parent" || return 1
+    stage=$parent/.dot-tmp/bootstrap
+    private_directory "${stage%/*}" && private_directory "$stage" ||
+        { error "Expected private staging directories under $parent"; return 1; }
+    tmp=$(mktemp -d "$stage/${dest##*/}.XXXXXX") || return 1
+    trap 'if [[ -d $tmp ]]; then rm -rf -- "$tmp"; fi' EXIT
+    git clone "${@:3}" -- "$url" "$tmp" || return 1
+    checkout_verify "$url" "$tmp" || return 1
+    [[ ! -e $dest && ! -L $dest ]] || return 1
+    mv -n -- "$tmp" "$dest" && [[ ! -e $tmp ]]
+)
+
+checkout_update() {
+    local url=$1 dest=${2%/}
+    if [[ -e $dest || -L $dest ]]; then
+        checkout_verify "$url" "$dest" || return 1
+        git -C "$dest" pull --ff-only origin
+    else
+        checkout_clone "$url" "$dest" "${@:3}"
+    fi
+}
+
 bootstrap_main() {
     local manager
     manager=$(bootstrap_manager)
-    bootstrap_check "$manager"
+    bootstrap_check "$manager" || { error "Prerequisites incomplete. Check the package manager before retrying."; return 1; }
     DOT_DIR=${DOT_DIR:-$HOME/.dot}
     DOT_REPO=${DOT_REPO:-https://github.com/d0u9/.dot.git}
-    if [ -d "$DOT_DIR/.git" ]; then
-        git -C "$DOT_DIR" pull --ff-only
-    else
-        git clone "$DOT_REPO" "$DOT_DIR"
-    fi
-    [ $# -gt 0 ] || set -- -m
+    install_lock
+    checkout_update "$DOT_REPO" "$DOT_DIR"
+    export DOT_INSTALL_OWNER=$$
     exec "$DOT_DIR/install.sh" "$@"
 }
 

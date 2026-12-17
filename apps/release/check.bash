@@ -6,6 +6,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 RELEASE_LIB=$tmp/lib
 RELEASE_BIN=$tmp/bin
+RELEASE_MAN=$tmp/man
 
 release_load jq
 [ "$release_format" = binary ]

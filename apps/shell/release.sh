@@ -29,6 +29,7 @@ RELEASE_BIN=$HOME/.local/bin
 RELEASE_MAN=$HOME/.local/share/man
 
 release_load() {
+    [[ $1 =~ ^[a-zA-Z0-9_-]+$ ]] || { error "Invalid release name: $1"; return 1; }
     local recipe="$RELEASE_DIR/recipes/$1.sh"
     unset release_repo release_bin
     release_links=()
@@ -108,7 +109,7 @@ release_digest() {
     curl -fsS "https://api.github.com/repos/$release_repo/releases/tags/$1" 2> /dev/null |
         awk -v asset="$2" '
             /"name":/   { name = $0; sub(/.*"name": *"/, "", name); sub(/".*/, "", name) }
-            /"digest":/ { if (name == asset) { sub(/.*"sha256:/, ""); sub(/".*/, ""); print; exit } }'
+            /"digest":/ { if (name == asset) { sub(/.*"sha256:/, ""); sub(/".*/, ""); print } }'
 }
 
 release_sha256() {
@@ -139,7 +140,8 @@ release_fetch() (
     info "downloading $asset ($version)"
     curl -fL --progress-bar -o "$tmp/$asset" \
         "https://github.com/$release_repo/releases/download/$tag/$asset" || return 1
-    expected=$(release_digest "$tag" "$asset")
+    expected=$(release_digest "$tag" "$asset") ||
+        { error "release: cannot retrieve checksum metadata for $asset"; return 1; }
     if [ -n "$expected" ]; then
         actual=$(release_sha256 "$tmp/$asset")
         [ "$actual" = "$expected" ] || { error "release: sha256 mismatch for $asset"; return 1; }
@@ -169,13 +171,13 @@ release_fetch() (
 # Links into NAME left by an earlier version are removed first.
 release_man_link() {
     local name="$1" page rel dir
-    release_man_unlink "$name"
+    release_man_unlink "$name" || return 1
     find "$RELEASE_LIB/$name/current/" -type f -path '*/man[1-9]/*' 2> /dev/null |
         while read -r page; do
             rel=${page#"$RELEASE_LIB/$name/current/"}
             dir=${page%/*}; dir=${dir##*/}
             mkdir -p -- "$RELEASE_MAN/$dir" &&
-                ln -sfn "../../../lib/$name/current/$rel" "$RELEASE_MAN/$dir/${page##*/}"
+                ln -sn "../../../lib/$name/current/$rel" "$RELEASE_MAN/$dir/${page##*/}" || return 1
         done
 }
 
@@ -194,13 +196,24 @@ release_install() {
     local name="$1" request target version tag previous link old spec
     release_load "$name" || return 1
     request=${2:-$(release_channel "$name")}
+    if [[ -L $RELEASE_LIB/$name || -L $RELEASE_LIB/$name/channel || $request == */* ]]; then
+        error "release: unsafe destination or request for $name"
+        return 1
+    fi
     target=$(release_target "$request") || return 1
     version=${target%% *} tag=${target#* }
+    [[ -n $version && $version != */* && $version != .* && $version != current && $version != channel ]] ||
+        { error "Invalid release version: $version"; return 1; }
     previous=$(release_current "$name")
+    if [[ -e $RELEASE_LIB/$name/current && ! -L $RELEASE_LIB/$name/current ]]; then
+        error "release: refusing to replace $name/current"
+        return 1
+    fi
     for spec in "${release_links[@]}"; do
         link="$RELEASE_BIN/${spec%%:*}"
-        if [ -e "$link" ] && [ ! -L "$link" ]; then
-            error "release: $link exists and is not a symlink; remove it first"
+        if [[ -L $link && $(readlink "$link") == "../lib/$name/current/${spec#*:}" ]]; then continue; fi
+        if [[ -e $link || -L $link ]]; then
+            error "release: refusing to replace $link"
             return 1
         fi
     done
@@ -209,16 +222,20 @@ release_install() {
         [ -x "$RELEASE_LIB/$name/$version/${spec#*:}" ] ||
             { error "release: ${spec#*:} not found in $name $version"; return 1; }
     done
-    ln -sfn "$version" "$RELEASE_LIB/$name/current" &&
-        mkdir -p -- "$RELEASE_BIN" || return 1
+    mkdir -p -- "$RELEASE_BIN" || return 1
     for spec in "${release_links[@]}"; do
-        ln -sfn "../lib/$name/current/${spec#*:}" "$RELEASE_BIN/${spec%%:*}" || return 1
+        link="$RELEASE_BIN/${spec%%:*}"
+        [[ -L $link ]] || ln -sn "../lib/$name/current/${spec#*:}" "$link" || return 1
     done
-    release_man_link "$name"
+    ln -sfn "$version" "$RELEASE_LIB/$name/current" || return 1
+    if ! release_man_link "$name"; then
+        if [[ -n $previous ]]; then ln -sfn "$previous" "$RELEASE_LIB/$name/current"; fi
+        return 1
+    fi
     for old in "$RELEASE_LIB/$name"/*; do
         case ${old##*/} in current|channel|"$version"|"$previous") ;; *) rm -rf -- "$old" ;; esac
     done
-    [ -z "$request" ] || echo "$request" > "$RELEASE_LIB/$name/channel"
+    [ -z "$request" ] || echo "$request" > "$RELEASE_LIB/$name/channel" || return 1
     if [ "$previous" = "$version" ]; then info "$name $version is up to date"
     else info "$name ${previous:+$previous -> }$version"
     fi

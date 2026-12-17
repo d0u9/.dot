@@ -8,8 +8,8 @@ mkdir -p "$HOME/.ssh/config.d"
 printf 'Host *\n    ConnectTimeout 77\n' > "$test_dir/inactive-fragment"
 cp "$test_dir/inactive-fragment" "$HOME/.ssh/config.d/90-existing.conf"
 
-install_ssh() { bash install.sh ssh > "$test_dir/install.log"; }
-uninstall_ssh() { bash install.sh -r ssh > "$test_dir/uninstall.log"; }
+install_ssh() { bash install.sh sshc > "$test_dir/install.log"; }
+uninstall_ssh() { bash install.sh -r sshc > "$test_dir/uninstall.log"; }
 effective_config() {
     # OpenSSH expands ~ using the account home, not the isolated HOME above.
     sed "s|~/.ssh/config.d/|$HOME/.ssh/config.d/|g" "$HOME/.ssh/config" > "$test_dir/effective.conf"
@@ -137,6 +137,7 @@ link=("config:$HOME/fixture.conf")
 APP
 cp "$test_dir/original" "$HOME/fixture.conf"
 link_replace=0
+confirm_default_no() { return 0; }
 app_run install fixture > "$test_dir/fixture.log"
 [ "$app_failed" -eq 0 ]
 [ -L "$HOME/fixture.conf" ]

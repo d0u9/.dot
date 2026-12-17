@@ -72,7 +72,7 @@ commit removes it.
 
 ```text
 .dot/
-├── bootstrap.sh              new-host setup: clone or update, then install.sh -m
+├── bootstrap.sh              new-host setup: clone or update, then install.sh
 ├── install.sh                public installer dispatcher
 ├── apps/
 │   ├── <app>/app.sh          per-application declarations
@@ -85,7 +85,8 @@ commit removes it.
 │   ├── release/             release recipes and the dgspkg command
 │   ├── cli/                 rg, fd, 7zz and tree-sitter, no configuration
 │   ├── mise/                mise and its global runtimes (node, python, go)
-│   ├── ssh/                 removable OpenSSH client defaults
+│   ├── ssh/                 OpenSSH configuration source
+│   ├── sshc/                removable OpenSSH client defaults
 │   ├── zsh/                 core shell, prompt, plugins, and integrations
 │   │   ├── bin/zsh-compile      byte-compilation command, not on $PATH
 │   │   ├── lib/compile.zsh      shared compilation targets and routine
@@ -110,12 +111,17 @@ requested and recorded installed apps still start checked. The engine performs t
 and uninstalling reverses them: links are removed and their `.bk` backups
 restored, checkouts deleted, and release tools removed unless another
 installed app declares them. Installed apps and their chosen items are
-recorded in `${XDG_STATE_HOME:-~/.local/state}/dot/apps`. Usage:
+recorded in `${XDG_STATE_HOME:-~/.local/state}/dot/apps` after success.
+`install.sh` tracks remaining specs in `pending` beside it. The installer and
+release commands share `bootstrap.sh`'s `install.lock`. Fresh clones use private
+`.dot-tmp/bootstrap/` staging under the target parent. Recovery and exclusion
+are tested in `apps/shell/test-resume.sh`. Usage:
 `install.sh APP[:ITEM,...]`, no argument or `-m` checklist, `-a` all, `-u` update installed,
 `-r APP` uninstall, `-p APP` delete its `data` (uninstall never does),
 `-l` list. Each app runs in a subshell with errexit;
-a failure is reported and the run continues. Without a terminal, prompts take
-their default: back up an existing file, never overwrite an existing `.bk`.
+a failure is reported and the run continues. Without a terminal, configuration replacement is declined.
+Linux profiles in `apps/shell/profiles/` preselect apps in the full checklist.
+`apps/shell/test-profiles.sh` checks profile selection and recorded apps.
 Add an app by adding `apps/NAME/app.sh`, not by extending the engine.
 
 Current installation targets (link location → repository source):
@@ -147,9 +153,9 @@ reload. Inspect links before editing an installed path. A folder being present
 in `apps/` does not mean that app is installed on this host.
 
 App installers use Bash with `set -euo pipefail` and share `apps/shell/install.sh`.
-Use its `link_config` helper for new links. Identical links are a no-op; other
-links are replaced, and existing files/directories enter a backup-or-delete
-prompt flow. An app can declare `link_replace=0` to refuse occupied destinations
+Use its `link_config` helper for new links. Identical links are a no-op. Replacing any other
+link, file or directory requires explicit confirmation and a free `.bk` path.
+`apps/shell/test-links.sh` checks these safeguards. An app can declare `link_replace=0` to refuse occupied destinations
 unless they are already its own identical links; this also disables restoring
 `.bk` files on uninstall. Use this for removable layers such as SSH so foreign
 files and links are never displaced. Installers can also download themes, clone/update plugins, and

@@ -1,7 +1,7 @@
 desc="Removable OpenSSH client defaults"
 default_on=0
 link_replace=0
-link=("config:$HOME/.ssh/config.d/00-dot.conf")
+link=("../ssh/config:$HOME/.ssh/config.d/00-dot.conf")
 
 post() {
     local config="$HOME/.ssh/config"

@@ -32,16 +32,16 @@ available=microdnf
 OSTYPE=darwin
 command_exist() { [[ $1 != xz || $installed == yes ]]; }
 installed=no
-bootstrap_confirm() { return 1; }
+confirm_default_no() { return 1; }
 brew() { exit 2; }
 if bootstrap_check brew 2>/dev/null; then exit 1; fi
-bootstrap_confirm() { return 0; }
+confirm_default_no() { return 0; }
 brew() { :; }
 if bootstrap_check brew 2>/dev/null; then exit 1; fi
 brew() { [[ $* == 'install xz' ]] || exit 1; installed=yes; }
 bootstrap_check brew 2>/dev/null
 [[ $installed == yes ]]
-bootstrap_confirm() { exit 1; }
+confirm_default_no() { exit 1; }
 bootstrap_check brew
 
 missing=()

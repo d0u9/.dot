@@ -3,71 +3,40 @@
 # Shared installer helpers. $DOT_DIR is exported by install.sh.
 source "$DOT_DIR/apps/shell/lib.sh"
 
-# QUESTION [DEFAULT]: without a terminal, answer DEFAULT (y unless n).
-yes_or_no() {
-    if [ ! -t 0 ]; then [ "${2:-y}" = y ]; return; fi
-    while true; do
-        read -p "$1 ([y]/n)?" -n 1 -r
-        echo ""
-        if [[ $REPLY =~ ^[Yy]$ ]] || [ -z "$REPLY" ]; then
-            return 0
-        elif [[ $REPLY =~ ^[Nn]$ ]]; then
-            return 1
-        else
-            echo "Please entry Y, y or N, n"
-        fi
-    done
-}
-
-back_or_override() {
-    local file="$1"
-    if [ -L "$file" ]; then
-        rm -f "$file"
-        return 0
-    fi
-    [ -e "$file" ] || return 0
-    if ! yes_or_no "$file exists, back it up"; then
-        rm -fr "$file"
-        return 0
-    fi
-    if [ -e "$file.bk" ]; then
-        if ! yes_or_no "$file.bk exists, override it" n; then
-            error "Can't backup $file, skipped"
-            return 1
-        fi
-        rm -fr "$file.bk"
-    fi
-    mv "$file" "$file.bk"
-}
-
-# SRC DEST [REPLACE=1]: 0 permits only a new or already identical link.
-link_config() {
-    local src="$1"
-    local tgt="$2"
-    local flags=-sfn
-    if [ ! -e "$src" ]; then
-        error "link source does not exist: $src"
+# Inspect every destination before changing the first one.
+check_link() {
+    local src=$1 tgt=$2 replace=$3
+    [ -e "$src" ] || { error "Missing link source: $src"; return 1; }
+    if [ -L "$tgt" ] && [ "$(readlink "$tgt")" = "$src" ]; then return 0; fi
+    if [[ $replace == 1 && ( -e $tgt.bk || -L $tgt.bk ) ]]; then
+        error "Backup exists. Review $tgt.bk before installing $tgt"
         return 1
     fi
-    if [ -L "$tgt" ] && [ "$(readlink "$tgt")" = "$src" ]; then
-        info "already linked" "$tgt"
-        return 0
+    [[ -e $tgt || -L $tgt ]] || return 0
+    [[ $replace == 1 ]] || { error "Refusing to replace $tgt"; return 1; }
+    confirm_default_no "Move $tgt to $tgt.bk and replace it with a link to $src?" ||
+        { warn "Keeping $tgt"; return 1; }
+}
+
+# A failed link must leave the previous configuration usable.
+link_config() (
+    local src=$1 tgt=$2 replace=${3:-1}
+    if [[ -L $tgt && $(readlink "$tgt") == "$src" ]]; then return 0; fi
+    case ${4:-} in
+        new) [[ ! -e $tgt && ! -L $tgt ]] || return 1 ;;
+        existing) [[ -e $tgt && ! -L $tgt ]] || return 1 ;;
+        link:*) [[ -L $tgt && $(readlink "$tgt") == "${4#link:}" ]] || return 1 ;;
+        *) check_link "$src" "$tgt" "$replace" || return 1 ;;
+    esac
+    if [[ -e $tgt || -L $tgt ]]; then
+        [[ $replace == 1 && ! -e $tgt.bk && ! -L $tgt.bk ]] || return 1
+        trap 'if [[ ! -e $tgt && ! -L $tgt ]]; then mv -n -- "$tgt.bk" "$tgt"; fi' EXIT
+        mv -n -- "$tgt" "$tgt.bk" || return 1
+        [[ ! -e $tgt && ! -L $tgt ]] || return 1
     fi
-    if [ "${3:-1}" = 0 ]; then
-        if [ -e "$tgt" ] || [ -L "$tgt" ]; then
-            error "link destination exists; refusing to replace it" "$tgt"
-            return 1
-        fi
-        flags=-s
-    else
-        back_or_override "$tgt" || return 1
-    fi
-    if ! ln "$flags" "$src" "$tgt"; then
-        error "failed to link $tgt -> $src"
-        return 1
-    fi
+    ln -sn "$src" "$tgt" || { error "Failed to link $tgt"; return 1; }
     info "linked -> $src" "$tgt"
-}
+)
 
 source "$DOT_DIR/bootstrap.sh"
 
