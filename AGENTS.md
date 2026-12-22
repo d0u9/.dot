@@ -311,6 +311,15 @@ Two consequences for shared code:
   than eliminating the duplication by moving the decision into Bash-compatible
   code.
 
+These pairs look alike on purpose; do not merge them. Add a pair here, with its
+reason, when a change creates another one:
+
+| Pair | Why it stays apart |
+| --- | --- |
+| `apps/zsh/core/aliases.zsh`, `apps/bash/aliases.bash` | Zsh uses its command table and associative arrays; Bash must run on macOS's 3.2. The candidates themselves are shared through `apps/shell/fallbacks`. |
+| `apps/zsh/lib/host-hooks.zsh`, `_dot_source_host_hooks` in `apps/bash/bashrc` | Zsh uses glob qualifiers and also accepts `.zsh` hooks. |
+| `apps/zsh/core/integrations.zsh`, `apps/bash/integrations.bash` | Zsh caches generated init scripts and defers zoxide's hook; Bash evaluates them directly. |
+
 Historical reference measurements on macOS (Darwin 24.6, Apple Silicon),
 for judging whether an optimization is worth investigating. The measured
 configuration started in about 310ms; these are not current-host guarantees:
@@ -341,6 +350,43 @@ startup above -- against about 2.2ms when it is not compiled. Compilation is
 what matters; splitting those helpers per platform, or moving them to
 `autoload`, buys nothing measurable. Decide their structure on readability,
 and do not describe such a change as a startup optimization.
+
+## Module scope and dependencies
+
+A file serves one concern, however short its functions are. When unrelated
+changes keep landing in the same file, split it by concern. Function length is
+a signal, not the goal: split a long function along the steps of its work.
+`apps/shell/lib.sh` predates this rule and mixes logging, path, link, network,
+Docker, Git and archive helpers. Do not take it as a model; propose a split
+before adding another unrelated concern to it.
+
+Sourcing goes only to a lower layer, and two files never source each other,
+directly or through others. What both need moves into a file below them. From
+the bottom up:
+
+- Installer: `apps/shell/lib.sh` and `bootstrap.sh` → `apps/shell/install.sh` →
+  `apps/shell/release.sh` → `apps/shell/apps.sh` → `apps/shell/menu.sh` →
+  `install.sh`. `apps/release/dgspkg` is a second entry point on `release.sh`.
+  `menu.sh` uses functions from `apps.sh` but leaves sourcing it to the caller;
+  `bootstrap.sh` likewise expects `error` and `command_exist` from whoever
+  sources it, and defines its own when run standalone.
+- Shells: `apps/shell/{lib,go}.sh` and `apps/zsh/lib/` → `apps/zsh/core/` →
+  `apps/zsh/{pre,post}.zsh` → `apps/zsh/zshrc`. Within `core/`, `shell.zsh`
+  sources `homebrew.zsh` and `p10k.zsh` sources `prompt-options.zsh`, never the
+  reverse. `apps/zsh/bin/zsh-compile` is a second entry point on `lib/`. Bash
+  has `apps/bash/*.bash` on top of `apps/shell/{lib,go}.sh`, loaded by
+  `apps/bash/bashrc`.
+
+`apps/*/app.sh`, `apps/release/recipes/*.sh` and host hooks are not layers. They
+are declarations and extension points: a mechanism finds them by path and
+sources them, never by naming a particular one, and they may use its helpers.
+
+An entry point may load or start what it needs. Two upward calls are
+deliberate, and both start a process instead of sourcing a file. `bootstrap.sh`
+runs `install.sh` last, because it has to work before the clone exists. The
+`dgspkg` function in `lib.sh` runs `apps/release/dgspkg`, which keeps the
+installer out of interactive shells. Name any other exception here with its
+reason.
 
 ## Shell loading and configuration placement
 
@@ -594,8 +640,20 @@ done
 
 Passing several filenames to `bash -n` or `zsh -n` only checks the first
 script; the rest become arguments. Syntax checks do not validate runtime
-behavior. Loading a full shell can execute private hooks; an editor bootstrap
-can download tooling and change lockfiles. Choose checks proportionate to the
+behavior. The `apps/shell/test-*.sh` scripts do for the parts they cover. Read
+the top of a script before running it: some take a path argument and run under
+both Bash and Zsh, others are Bash only.
+
+Add checks first where a mistake is costly: private data, side effects such as
+replacing links or deleting files, and dependencies between files come before
+style. A new check that has to understand shell code uses the shell's own parser
+(`bash -n`, `zsh -n`) or a linter, not text matching. If only text matching is
+available and it keeps needing patches, leave the rule to review and say so
+here. No test guards the module scope, source order and deliberate pairs
+described above; review keeps them.
+
+Loading a full shell can execute private hooks; an editor bootstrap can
+download tooling and change lockfiles. Choose checks proportionate to the
 task and report their limits. Keep README and app documentation aligned with
 behavior changes, using implementation as the source of truth when old prose
 disagrees.
