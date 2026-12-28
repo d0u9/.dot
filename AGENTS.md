@@ -10,7 +10,7 @@ before working there. From this root, use `git -C conf status`,
 Parent Git operations do not include that repository. Keep reviews and any
 requested commits separate, and never force-add `conf/` to the public repo.
 
-`skills/` and `private/` are other local independent repositories. The parent also ignores
+`private/` is another local independent repository. The parent also ignores
 `conf_pub/`, `conf_host/`, `conf_cloud_cn/`, `conf_cloud_global/`, and `scripts`;
 ignore entries do not prove those directories exist. Resolve ownership before
 working in them. Do not search all nested repositories or downloaded plugins
@@ -97,7 +97,6 @@ commit removes it.
 │   ├── alacritty/           TOML config and downloaded themes
 │   └── zellij/              KDL overrides of upstream defaults
 ├── conf/                   independent private configuration repository
-├── skills/                 independent agent skills repository
 ├── private/                separate private repository
 ```
 
